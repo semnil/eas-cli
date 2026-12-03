@@ -2,7 +2,6 @@ import chalk from 'chalk';
 import glob from 'fast-glob';
 import fs from 'fs-extra';
 import path from 'path';
-import { pipeline } from 'stream/promises';
 import { extract } from 'tar';
 
 import { printDirectory } from './utils';
@@ -55,7 +54,12 @@ export async function downloadTemplateAsync(
 
     await fs.mkdirp(targetProjectDir);
     const tarballResponse = await fetch(template.tarballUrl);
-    await pipeline(tarballResponse.body, extract({ cwd: targetProjectDir, strip: 1 }));
+    await extract({
+      // node-fetch's body is a Node.js stream of Buffer chunks.
+      input: tarballResponse.body as AsyncIterable<Uint8Array>,
+      cwd: targetProjectDir,
+      strip: 1,
+    });
 
     await restoreTemplateDotfilesAsync(targetProjectDir);
 

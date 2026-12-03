@@ -403,49 +403,24 @@ async function extractAppMetadataAsync(
   } else {
     // Use tar to list files in the archive
     try {
-      let fingerprintHashPromise: Promise<string> | undefined;
-      let infoPlistPromise: Promise<Buffer> | undefined;
+      let infoPlistBuffer: Buffer | undefined;
       await tar.list({
         file: buildPath,
         // eslint-disable-next-line async-protect/async-suffix
-        onentry: entry => {
+        onentry: async entry => {
           if (entry.path.endsWith(devMenuBundlePath)) {
             developmentClient = true;
           }
           if (entry.path.endsWith(fingerprintFilePath)) {
-            fingerprintHashPromise = new Promise<string>(async (resolve, reject) => {
-              try {
-                let content = '';
-                for await (const chunk of entry) {
-                  content += chunk.toString('utf8');
-                }
-                resolve(content);
-              } catch (error) {
-                reject(error);
-              }
-            });
+            fingerprintHash = await entry.text();
           }
           if (entry.path.endsWith('Info.plist')) {
-            infoPlistPromise = new Promise<Buffer>(async (resolve, reject) => {
-              try {
-                const chunks: Buffer[] = [];
-                for await (const chunk of entry) {
-                  chunks.push(chunk);
-                }
-                const content = Buffer.concat(chunks);
-                resolve(content);
-              } catch (error) {
-                reject(error);
-              }
-            });
+            infoPlistBuffer = Buffer.from(await entry.bytes());
           }
         },
       });
-      if (fingerprintHashPromise !== undefined) {
-        fingerprintHash = await fingerprintHashPromise;
-      }
-      if (infoPlistPromise !== undefined) {
-        const infoPlist = parseBinaryPlistBuffer(await infoPlistPromise);
+      if (infoPlistBuffer !== undefined) {
+        const infoPlist = parseBinaryPlistBuffer(infoPlistBuffer);
         ({ simulator, appIdentifier, appName } = getInfoPlistMetadata(infoPlist));
       }
     } catch (err) {

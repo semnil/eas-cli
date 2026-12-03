@@ -1,6 +1,5 @@
 import glob from 'fast-glob';
 import fs from 'fs-extra';
-import { pipeline } from 'stream/promises';
 import { extract } from 'tar';
 
 import fetch from '../../../fetch';
@@ -21,7 +20,6 @@ jest.mock('../../../onboarding/installDependencies');
 jest.mock('../../../ora');
 jest.mock('fs-extra');
 jest.mock('tar');
-jest.mock('stream/promises');
 jest.mock('fast-glob');
 
 describe('commands', () => {
@@ -64,8 +62,11 @@ describe('commands', () => {
       expect(fetch).toHaveBeenCalledWith(
         'https://registry.npmjs.org/expo-template-default/-/56.0.34.tgz'
       );
-      expect(extract).toHaveBeenCalledWith({ cwd: targetProjectDir, strip: 1 });
-      expect(pipeline).toHaveBeenCalledWith(tarballBody, extract({} as any));
+      expect(extract).toHaveBeenCalledWith({
+        input: tarballBody,
+        cwd: targetProjectDir,
+        strip: 1,
+      });
       expect(fs.move).toHaveBeenCalledWith(
         '/test/target-project/gitignore',
         '/test/target-project/.gitignore',
